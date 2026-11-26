@@ -22,6 +22,12 @@ window.hasThemeAccess = function(themeId) {
     if (!theme) return false;
     if (!theme.req) return true;
     if (theme.req === 'custom') return currentUser.customTheme === true;
+    
+    // 🟢 Проверка для Новогодней темы
+    if (themeId === 'newyear') {
+        return currentUser.hasNewYearTheme === true || (currentUser.role === 'admin');
+    }
+
     const myVip = getCurrentVipRole({ vipRole: currentUser.vipRole, vipExpiresAt: currentUser.vipExpiresAt });
     if (!myVip) return false;
     return ROLES[myVip].level >= ROLES[theme.req].level;
@@ -51,6 +57,18 @@ window.openThemeModal = function() {
                     const hasIt = s.val() || currentUser.role === 'admin' || currentUser.role === 'owner';
                     if (!hasIt) { toast('❌ Купи «Свою тему» в Токен-Шопе за 5💎'); return; }
                     applyTheme('custom'); toast('🌈 Своя тема применена!'); openThemeModal();
+                });
+                return;
+            }
+            if (tid === 'newyear') {
+                db.ref('users/' + currentUser.username + '/hasNewYearTheme').once('value').then(s => {
+                    const hasIt = s.val() || currentUser.role === 'admin';
+                    const myVip = getCurrentVipRole(currentUser);
+                    if (!hasIt && (!myVip || ROLES[myVip].level < ROLES['elita'].level)) {
+                        toast('❌ Купи «Новогоднюю тему» в Токен-Шопе за 20💎 или получи Элиту!'); 
+                        return;
+                    }
+                    applyTheme('newyear'); toast('🎄 Новогодняя тема применена!'); openThemeModal();
                 });
                 return;
             }
@@ -112,6 +130,10 @@ window.runWipe = function(currentWipeCount) {
             updates[`users/${name}/wipeInvest`] = 0;
             updates[`users/${name}/wipeInvestToday`] = 0;
             updates[`users/${name}/wipeInvestDate`] = '';
+
+            // 🟢 СОХРАНЯЕМ ШАХТУ И НОЖИ ОТ ВАЙПА
+            if (u.inventory) updates[`users/${name}/inventory`] = u.inventory;
+            if (u.stars) updates[`users/${name}/stars`] = u.stars;
         });
         updates['orders'] = []; updates['exchanges'] = []; updates['tournaments'] = [];
         updates['auditLog'] = []; updates['usedPromos'] = {}; updates['questProgress'] = {};
@@ -246,3 +268,55 @@ window.listenMaintenance = function() {
         }, 1000);
     });
 };
+// ============================================================
+// 🟢 СИСТЕМА ПЕРЕКЛЮЧЕНИЯ ВКЛАДОК (ДОБАВЛЕНО ДЛЯ АПГРЕЙДЕРА)
+// ============================================================
+window.addEventListener('DOMContentLoaded', () => {
+    // Находим все кнопки в меню
+    const navItems = document.querySelectorAll('.nav-item');
+    
+    navItems.forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            // Убираем активный класс у всех
+            navItems.forEach(b => b.classList.remove('active'));
+            // Добавляем активный класс текущей
+            this.classList.add('active');
+
+            const tab = this.getAttribute('data-tab');
+            if (!tab) return; // Если у кнопки нет data-tab, ничего не делаем
+
+            // Вызываем нужную функцию
+            if (tab === 'coins') window.rCoins && rCoins();
+            else if (tab === 'tokens') window.rTokenShop && rTokenShop();
+            else if (tab === 'roles') window.rRoles && rRoles();
+            else if (tab === 'abilities') window.rAbilities && rAbilities();
+            else if (tab === 'tokenshop') window.rTokenShop && rTokenShop();
+            else if (tab === 'shop') window.rShop && rShop();
+            else if (tab === 'exchange') window.rExchange && rExchange();
+            else if (tab === 'clan') window.rClan && rClan();
+            else if (tab === 'tournaments') window.rTournaments && rTournaments();
+            else if (tab === 'wintop') window.rWinTop && rWinTop();
+            else if (tab === 'wipehistory') window.rWipeHistory && rWipeHistory();
+            else if (tab === 'chat') window.rChat && rChat();
+            else if (tab === 'private') window.rPrivate && rPrivate();
+            else if (tab === 'mod') window.rMod && rMod();
+            else if (tab === 'roles_mgr') window.rRolesMgr && rRolesMgr();
+            else if (tab === 'requests') window.rRequests && rRequests();
+            else if (tab === 'suspicious') window.rSuspicious && rSuspicious();
+            else if (tab === 'aianticheat') window.rAiAnticheat && rAiAnticheat();
+            else if (tab === 'audit') window.rAudit && rAudit();
+            else if (tab === 'admin') window.rAdmin && rAdmin();
+            else if (tab === 'quests') window.rQuests && rQuests();
+            else if (tab === 'auction') window.rAuction && rAuction();
+            else if (tab === 'slots') window.rSlots && rSlots();
+            else if (tab === 'blackjack') window.rBlackjack && rBlackjack();
+            else if (tab === 'fishing') window.rFishing && rFishing();
+            else if (tab === 'stickman') window.rStickman && rStickman();
+            else if (tab === 'events') window.rEvents && rEvents();
+            else if (tab === 'game') window.rGame && rGame();
+            else if (tab === 'craft') window.rCraft && rCraft();
+            else if (tab === 'upgrader') window.rUpgrader && rUpgrader(); // <--- ВЫЗОВ АПГРЕЙДЕРА
+            else if (tab === 'upgknife') window.rKnifeUpgrader && rKnifeUpgrader(); // <--- АПГРЕЙД НОЖЕЙ
+        });
+    });
+});

@@ -26,6 +26,7 @@ window.rAdminPanel = function() {
     h += `<div class="admin-action" onclick="window.admTokens('remove')"><div class="admin-action-icon">💎</div><div class="admin-action-name">Списать Токены</div></div>`;
     h += `<div class="admin-action" onclick="window.admCoins('x2all')"><div class="admin-action-icon">⚡</div><div class="admin-action-name">×2 Всем</div></div>`;
     h += `<div class="admin-action" onclick="window.admCoins('resetAll')"><div class="admin-action-icon">🔄</div><div class="admin-action-name">Сброс Экономики</div></div>`;
+    h += `<div class="admin-action" onclick="window.admStars()"><div class="admin-action-icon">⭐</div><div class="admin-action-name">Выдать Звёзды</div></div>`;
     h += `<div class="admin-action" onclick="window.admRes('add')"><div class="admin-action-icon">🪵</div><div class="admin-action-name">Выдать Ресурсы</div></div>`;
     h += '</div>';
 
@@ -376,4 +377,38 @@ window.admWipe = function(op) {
 };
 window.admKey = function(op) {
     if (op === 'reset') { localStorage.removeItem('kotogram_master_key'); MASTER_KEY = ''; isMasterKeyValid = false; toast('🔑 Ключ сброшен'); rAdminPanel(); }
+};
+// ============================================================
+// ⭐ ВЫДАЧА ЗВЁЗД (АДМИН)
+// ============================================================
+window.admStars = function() {
+    const target = prompt('Ник игрока (или "all" для всех):');
+    if (!target) return;
+    const amountStr = prompt('Сколько звёзд выдать? (можно ввести отрицательное число, чтобы списать):');
+    if (amountStr === null) return;
+    const amount = parseInt(amountStr, 10);
+    if (isNaN(amount)) return toast('❌ Введи число');
+
+    db.ref('users').once('value').then(s => {
+        const users = s.val() || {};
+        const updates = {};
+
+        if (target.toLowerCase() === 'all') {
+            Object.keys(users).forEach(name => {
+                const curStars = users[name].stars || 0;
+                updates['users/' + name + '/stars'] = Math.max(0, curStars + amount);
+            });
+            db.ref().update(updates).then(() => {
+                toast(`✅ Всем выдано по ${amount} ⭐`);
+                addAuditLog('admin_add_stars', 'all', amount);
+            });
+        } else {
+            if (!users[target]) return toast('❌ Игрок не найден');
+            const curStars = users[target].stars || 0;
+            db.ref('users/' + target + '/stars').set(Math.max(0, curStars + amount)).then(() => {
+                toast(`✅ Выдано ${amount} ⭐ игроку ${target}`);
+                addAuditLog('admin_add_stars', target, amount);
+            });
+        }
+    });
 };

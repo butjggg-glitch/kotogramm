@@ -98,13 +98,23 @@ window.rCraft = function() {
             // 3. МАГАЗИН РЕСУРСОВ
             h += `<div class="card" style="padding: 10px;"><div class="text-bold" style="margin-bottom:5px;">Ресурсы</div><div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">`;
             Object.entries(RESOURCE_PRICES).forEach(([key, data]) => {
+                const have = inv[key] || 0; // Получаем текущее количество
+                const totalSellPrice = have * data.sell;
+                
                 h += `<div style="background: rgba(255,255,255,0.05); border-radius: 10px; padding: 8px; text-align: center;">
                     <div class="text-bold">${data.name}</div>
-                    <div class="text-sm" style="margin-bottom:5px; color:#ccc;">Купить: ${data.buy}🐾 | Продать: ${data.sell}🐾</div>
-                    <div class="row-wrap" style="justify-content:center;">
-                        <input type="number" id="amt_${key}" value="10" min="1" class="input-sm" style="width: 60px; padding: 4px; text-align: center;">
-                        <button class="btn-sm btn-green" onclick="window.buyResource('${key}')" style="padding: 4px 8px;">Купить</button>
-                        <button class="btn-sm btn-orange" onclick="window.sellResource('${key}')" style="padding: 4px 8px;">Продать</button>
+                    <div class="text-sm" style="margin-bottom:5px; color:#ccc;">У тебя: <b style="color:#fff;">${have}</b> шт.</div>
+                    <div class="text-sm" style="margin-bottom:8px; color:#ccc;">Купить: ${data.buy}🐾 | Продать: ${data.sell}🐾</div>
+                    
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <div style="display: flex; gap: 4px; justify-content: center;">
+                            <input type="number" id="amt_${key}" value="10" min="1" class="input-sm" style="width: 50px; padding: 4px; text-align: center;">
+                            <button class="btn-sm btn-green" onclick="window.buyResource('${key}')" style="padding: 4px 8px; flex: 1;">Купить</button>
+                        </div>
+                        <div style="display: flex; gap: 4px;">
+                            <button class="btn-sm btn-orange" onclick="window.sellResource('${key}')" style="padding: 4px 8px; flex: 1;">Продать</button>
+                            ${have > 0 ? `<button class="btn-sm btn-gold" onclick="window.sellAllResources('${key}')" style="padding: 4px 8px; flex: 1; background: linear-gradient(135deg, #ff9800, #ff5722); box-shadow: 0 0 10px rgba(255,87,34,0.4);">Всё за ${totalSellPrice}🐾</button>` : ''}
+                        </div>
                     </div>
                 </div>`;
             });
@@ -139,11 +149,20 @@ window.rCraft = function() {
                     hasItems = true;
                     const recipe = CRAFT_RECIPES.find(x => x.id === itemId);
                     if (!recipe) return;
-                    h += `<div class="card" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                        <div>${recipe.name} (${count} шт.)</div>
-                        <div>
-                            <button class="btn-sm btn-blue" onclick="window.equipItem('${itemId}')" style="margin-right:4px;">Надеть</button>
-                            <button class="btn-sm btn-orange" onclick="window.sellItem('${itemId}')">Продать</button>
+                    
+                    // Считаем общую стоимость стака
+                    const singlePrice = recipe.dmg ? recipe.dmg * 10 : recipe.hp * 5;
+                    const totalPrice = singlePrice * count;
+
+                    h += `<div class="card" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; padding: 10px;">
+                        <div style="flex:1;">
+                            <div class="text-bold">${recipe.name} (${count} шт.)</div>
+                            <div class="text-sm" style="color:#ffd700;">Стоимость 1 шт: ${singlePrice} 🐾</div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:4px;">
+                            <button class="btn-sm btn-blue" onclick="window.equipItem('${itemId}')" style="padding: 4px 8px;">Надеть</button>
+                            <button class="btn-sm btn-orange" onclick="window.sellItem('${itemId}')" style="padding: 4px 8px;">Продать 1</button>
+                            ${count > 1 ? `<button class="btn-sm btn-gold" onclick="window.sellAllItems('${itemId}')" style="padding: 4px 8px; background: linear-gradient(135deg, #ff9800, #ff5722); box-shadow: 0 0 10px rgba(255,87,34,0.4);">Всё за ${totalPrice} 🐾</button>` : ''}
                         </div>
                     </div>`;
                 }
@@ -577,4 +596,61 @@ window.startOnlinePvpFight = function(opponentName, opponentData) {
             setTimeout(() => { modal.remove(); rCraft(); }, 3000);
         }
     }
+};
+// ============================================================
+// 🟢 ПРОДАТЬ ВСЕ РЕСУРСЫ
+// ============================================================
+window.sellAllResources = function(res) {
+    db.ref('users/' + currentUser.username + '/inventory/' + res).once('value').then(s => {
+        const have = s.val() || 0;
+        if (have <= 0) { toast('❌ Нечего продавать'); return; }
+        
+        const totalPrice = have * RESOURCE_PRICES[res].sell;
+        if (!confirm(`Продать ВСЁ (${have} шт.) ${RESOURCE_PRICES[res].name} за ${totalPrice}🐾?`)) return;
+
+        db.ref('users/' + currentUser.username + '/inventory/' + res).set(0).then(() => {
+            db.ref('users/' + currentUser.username + '/coins').once('value').then(cs => {
+                const cur = cs.val() || 0; 
+                const newCoins = cur === Infinity || cur === "Infinity" ? "Infinity" : cur + totalPrice;
+                db.ref('users/' + currentUser.username + '/coins').set(newCoins).then(() => { 
+                    toast(`💰 Продано ${have} ${RESOURCE_PRICES[res].name} за ${totalPrice}🐾`); 
+                    rCraft(); 
+                });
+            });
+        });
+    });
+};
+// ============================================================
+// 🟢 ПРОДАТЬ ВЕСЬ СТАК ПРЕДМЕТОВ
+// ============================================================
+window.sellAllItems = function(itemId) {
+    const recipe = CRAFT_RECIPES.find(r => r.id === itemId); 
+    if (!recipe) return;
+    
+    const userRef = db.ref('users/' + currentUser.username);
+    
+    userRef.once('value').then(snap => {
+        const u = snap.val() || {}; 
+        const inv = u.inventory || { items: {} };
+        const count = inv.items ? (inv.items[itemId] || 0) : 0;
+        
+        if (count <= 0) return;
+
+        const singlePrice = recipe.dmg ? recipe.dmg * 10 : recipe.hp * 5;
+        const totalPrice = singlePrice * count;
+        
+        if (!confirm(`Продать ВСЁ (${count} шт.) "${recipe.name}" за ${totalPrice} 🐾?`)) return;
+
+        const updates = {};
+        updates['inventory/items/' + itemId] = 0;
+        
+        if (u.coins !== Infinity && u.coins !== "Infinity") {
+            updates['coins'] = (u.coins || 0) + totalPrice;
+        }
+        
+        userRef.update(updates).then(() => { 
+            toast(`💰 Продано ${count} шт. за ${totalPrice} 🐾`); 
+            rCraft(); 
+        });
+    });
 };

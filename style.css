@@ -420,3 +420,346 @@ body { background: #000; font-family: -apple-system, BlinkMacSystemFont, 'Segoe 
 .admin-action-icon { font-size: 26px; margin-bottom: 4px; }
 .admin-action-name { font-size: 11px; font-weight: 700; color: var(--text); line-height: 1.2; }
 .admin-section { font-weight: 800; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; padding: 10px 0 4px; }
+/* ============================================================ */
+/* 🎯 ПОЛИГОН */
+/* ============================================================ */
+.polygon-arena {
+    position: relative;
+    width: 100%;
+    height: 400px;
+    background: radial-gradient(circle at center, #1a1a2e 0%, #0a0a15 100%);
+    border: 3px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+    cursor: crosshair;
+}
+
+.polygon-target {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ff5252, #b71c1c);
+    border: 3px solid #fff;
+    box-shadow: 0 0 25px rgba(255,82,82,0.8), inset 0 0 15px rgba(255,255,255,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    color: #fff;
+    font-weight: 900;
+    cursor: pointer;
+    animation: targetPulse 0.6s infinite alternate;
+    transform: translate(-50%, -50%);
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes targetPulse {
+    from { box-shadow: 0 0 25px rgba(255,82,82,0.8), inset 0 0 15px rgba(255,255,255,0.3); }
+    to   { box-shadow: 0 0 45px rgba(255,82,82,1), inset 0 0 25px rgba(255,255,255,0.6); }
+}
+
+.polygon-hit {
+    position: absolute;
+    font-size: 24px;
+    font-weight: 900;
+    color: #ffd700;
+    pointer-events: none;
+    animation: floatUp 0.8s ease-out forwards;
+    transform: translate(-50%, -50%);
+}
+
+@keyframes floatUp {
+    0%   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -150%) scale(1.6); }
+}
+
+.polygon-stats {
+    display: flex;
+    justify-content: space-around;
+    padding: 12px;
+    background: var(--surface);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+}
+
+.polygon-stats > div {
+    text-align: center;
+}
+
+.polygon-stats .num {
+    font-size: 24px;
+    font-weight: 900;
+    color: var(--accent);
+}
+
+.polygon-stats .lbl {
+    font-size: 10px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.polygon-start-btn {
+    width: 100%;
+    padding: 16px;
+    font-weight: 900;
+    font-size: 18px;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(135deg, #ff9800, #ff5252);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 1px;
+    box-shadow: 0 6px 20px rgba(255,82,82,0.4);
+}
+
+.polygon-start-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.polygon-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    background: rgba(0,0,0,0.7);
+    color: #fff;
+    font-weight: 900;
+    font-size: 24px;
+    text-align: center;
+    z-index: 5;
+}
+/* ============================================================ */
+/* АНИМАЦИЯ КЕЙСА (STANDOFF) */
+/* ============================================================ */
+.case-roulette-wrap {
+    position: relative;
+    width: 340px; /* Жесткая ширина, чтобы совпадала с JS */
+    height: 150px;
+    background: #111;
+    border: 3px solid #ffd700;
+    border-radius: 12px;
+    margin: 20px auto;
+    overflow: hidden;
+    box-shadow: inset 0 0 30px rgba(0,0,0,1), 0 0 20px rgba(255,215,0,0.3);
+}
+
+.case-roulette-track {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    position: absolute;
+    left: 0;
+    top: 0;
+    will-change: transform;
+}
+
+.case-roulette-item {
+    width: 100px;
+    height: 110px;
+    flex-shrink: 0;
+    margin: 0 10px;
+    background: linear-gradient(180deg, #2a2a3a, #1a1a24);
+    border: 2px solid #333;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.case-roulette-item img {
+    width: 70px;
+    height: 70px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 5px rgba(0,0,0,0.5));
+}
+
+.case-roulette-item .item-name {
+    font-size: 10px;
+    font-weight: 700;
+    color: #ccc;
+    text-align: center;
+    position: absolute;
+    bottom: 4px;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 4px;
+    box-sizing: border-box;
+}
+
+.case-roulette-item.winner {
+    border-color: #ffd700;
+    box-shadow: 0 0 20px rgba(255,215,0,0.8);
+    background: linear-gradient(180deg, #3a2a1a, #2a1a0a);
+}
+
+.case-roulette-pointer {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 100%;
+    background: #ff0000;
+    box-shadow: 0 0 15px #ff0000;
+    z-index: 10;
+}
+
+.case-roulette-pointer::before, .case-roulette-pointer::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+}
+
+.case-roulette-pointer::before {
+    top: -4px;
+    border-top: 10px solid #ff0000;
+}
+
+.case-roulette-pointer::after {
+    bottom: -4px;
+    border-bottom: 10px solid #ff0000;
+}
+/* ============================================================ */
+/* НОВОГОДНИЙ ДЕКОР (Снежинки и фон) */
+/* ============================================================ */
+.app::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 0;
+    /* Фон с легким зимним оттенком */
+    background: 
+        radial-gradient(circle at 10% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 20%),
+        radial-gradient(circle at 90% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 20%),
+        linear-gradient(180deg, rgba(20, 30, 50, 0.2) 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* Позиционируем контент, чтобы он был поверх фона */
+.content {
+    position: relative;
+    z-index: 1;
+}
+
+/* Анимация снежинок */
+@keyframes snow {
+    0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
+}
+
+.snowflake {
+    position: absolute;
+    top: -10px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+    user-select: none;
+    pointer-events: none;
+    animation: snow linear infinite;
+    z-index: 0;
+}
+@keyframes snow {
+    0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
+}
+.snowflake {
+    position: fixed;
+    top: -10px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+    user-select: none;
+    pointer-events: none;
+    animation: snow linear infinite;
+    z-index: 0;
+}
+.content { position: relative; z-index: 1; }
+/* ============================================================ */
+/*  НОВОГОДНЯЯ ТЕМА (Без картинок, на градиентах и смайликах) */
+/* ============================================================ */
+.theme-newyear {
+    --bg: #0a1428;
+    --surface: #101e3a;
+    --card: #16284c;
+    --border: #1e3462;
+    --text: #d8e4f5;
+    --text2: #7a92b8;
+    --accent: #ffd700;
+    --accent2: #c62828;
+    
+    /* Красивый зимний градиент вместо картинки */
+    background: radial-gradient(circle at 10% 10%, #1e3462 0%, #0a1428 50%, #050a15 100%);
+    position: relative;
+}
+
+/* Добавляем смайлики подарков и елки на фон */
+.theme-newyear::before {
+    content: '🎁  ❄️ 🎁  ❄️ ';
+    position: fixed;
+    top: 10%;
+    left: 5%;
+    font-size: 40px;
+    opacity: 0.05; /* Еле заметный фон */
+    line-height: 2;
+    z-index: 0;
+    pointer-events: none;
+    transform: rotate(-15deg);
+    width: 100%;
+    word-spacing: 80px;
+    letter-spacing: 20px;
+}
+
+/* Поднимаем контент над фоном */
+.theme-newyear .main-app, .theme-newyear .login-screen {
+    position: relative;
+    z-index: 1;
+}
+
+.theme-newyear .header {
+    background: linear-gradient(135deg, #b71c1c, #880e4f);
+    border-bottom: 2px solid #ffd700;
+    box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+}
+
+.theme-newyear .nav {
+    background: rgba(16, 30, 58, 0.9);
+}
+
+.theme-newyear .nav-item.active {
+    background: #b71c1c;
+    color: #ffd700;
+    box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+}
+
+/* Превью для витрины тем */
+.tp-newyear { 
+    background: linear-gradient(135deg, #b71c1c, #1e3462); 
+}
+@keyframes fall {
+    0% { transform: translateY(-20px) rotate(0deg); }
+    100% { transform: translateY(105vh) rotate(360deg); }
+}
+
+.ny-snow {
+    position: fixed;
+    top: -20px;
+    z-index: 0;
+    pointer-events: none;
+    animation: fall linear infinite;
+}

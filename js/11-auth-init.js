@@ -126,6 +126,8 @@ window.listen = function() {
         currentUser.avatarUrl = f.avatarUrl; currentUser.nickAnim = f.nickAnim; currentUser.verified = f.verified;
         currentUser.vipRole = f.vipRole; currentUser.vipExpiresAt = f.vipExpiresAt;
         currentUser.customTheme = f.customTheme === true;
+        
+        // Оптимизация: не перерисовываем вкладки во время активных игр/анимаций
         if (activeTab === 'coins') rCoins();
         else if (activeTab === 'shop') rShop();
         else if (activeTab === 'exchange') rExchange();
@@ -135,17 +137,30 @@ window.listen = function() {
         else if (activeTab === 'tokenshop') rTokenShop();
         else if (activeTab === 'wintop') rWinTop();
         else if (activeTab === 'clan') rClan();
-        else if (t === 'events') rEvents();
+        else if (activeTab === 'events') rEvents();
+        else if (activeTab === 'upgrader' && !window._upgIsSpinning) rUpgrader();
+        else if (activeTab === 'polygon') {
+            const starsEl = document.getElementById('polyStars');
+            if (starsEl && !window.polygonActive) starsEl.textContent = f.stars || 0;
+        }
+        else if (activeTab === 'kotbit' && window.rKotbit) {
+            // Обновляем только данные, не перерисовывая всё поле ввода
+        }
     });
 };
 
 // ============ 🔀 SWITCH TAB ============
 window.switchTab = function(t) {
+    // Останавливаем активные игры при уходе
     if (activeTab === 'game' && t !== 'game') { gameActive = false; if (gameLoopId) cancelAnimationFrame(gameLoopId); if (keydownHandler) window.removeEventListener('keydown', keydownHandler); if (keyupHandler) window.removeEventListener('keyup', keyupHandler); }
     if (activeTab === 'fishing' && t !== 'fishing') { if (fishingTimeout) clearTimeout(fishingTimeout); if (fishingCatchTimeout) clearTimeout(fishingCatchTimeout); fishingActive = false; }
     if (activeTab === 'stickman' && t !== 'stickman') { if (stickmanAnimId) cancelAnimationFrame(stickmanAnimId); stickmanState = null; }
+    if (activeTab === 'polygon' && t !== 'polygon') { if (window.stopPolygon) window.stopPolygon(); }
+    if (activeTab === 'cases' && t !== 'cases') { const overlay = $('caseOverlay'); if (overlay) overlay.classList.add('hidden'); }
+
     activeTab = t;
     document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.tab === t));
+    
     if (t === 'coins') rCoins();
     else if (t === 'tokens') rTokens();
     else if (t === 'roles') rRoles();
@@ -175,6 +190,12 @@ window.switchTab = function(t) {
     else if (t === 'game') rGame();
     else if (t === 'events') rEvents();
     else if (t === 'craft') rCraft();
+    else if (t === 'upgrader') rUpgrader();
+    else if (t === 'polygon') { if (window.rPolygon) window.rPolygon(); }
+    else if (t === 'cases') { if (window.rCases) window.rCases(); }
+    else if (t === 'myknives') { if (window.rMyKnives) window.rMyKnives(); }
+    else if (t === 'kotbit') { if (window.rKotbit) window.rKotbit(); }
+    else if (t === 'upgknife') { if (window.rKnifeUpgrader) window.rKnifeUpgrader(); } // <--- АПГРЕЙД НОЖЕЙ
 };
 
 // ============ АВТОРИЗАЦИЯ ============
@@ -207,7 +228,7 @@ window.registerAccount = function() {
     if (pass !== pass2) { err.textContent = '❌ Пароли не совпадают'; return; }
     db.ref('users/' + nick).once('value').then(snap => {
         if (snap.exists()) { err.textContent = '❌ Ник уже занят'; return; }
-        const newUser = { password: pass, role: 'user', coins: 100, tokens: 0, vipRole: null, vipExpiresAt: null, createdAt: Date.now(), wipeInvest: 0, wipeInvestToday: 0, wipeInvestDate: '', clanId: null, freeCase: 0 };
+        const newUser = { password: pass, role: 'user', coins: 100, tokens: 0, vipRole: null, vipExpiresAt: null, createdAt: Date.now(), wipeInvest: 0, wipeInvestToday: 0, wipeInvestDate: '', clanId: null, freeCase: 0, stars: 0 };
         db.ref('users/' + nick).set(newUser).then(() => {
             succ.textContent = `✅ Аккаунт создан! Войди под ником ${nick}`;
             $('loginUsername').value = nick; $('loginPassword').value = pass;
@@ -284,5 +305,32 @@ $('wheelClose').onclick = () => { $('wheelOverlay').classList.add('hidden'); isS
 
 applyTheme(currentTheme);
 $('themeToggle').textContent = currentTheme === 'dark' ? '☀️' : '🌓';
+
+// ============ ❄️ СНЕГОПАД (ЭМОДЗИ) ============
+setInterval(() => {
+    if (!currentUser) return;
+    
+    // Чтобы не лагало, максимум 20 снежинок на экране
+    if (document.querySelectorAll('.ny-snow').length > 20) return;
+    
+    const snow = document.createElement('div');
+    snow.className = 'ny-snow';
+    
+    // Случайный выбор смайлика
+    const emojis = ['❄️', '❄️', '❄️', '🎁', '🎄']; 
+    snow.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    
+    // Случайная позиция, размер и скорость
+    snow.style.left = Math.random() * 100 + 'vw';
+    snow.style.fontSize = (Math.random() * 15 + 15) + 'px'; // От 15 до 30px
+    snow.style.animationDuration = (Math.random() * 4 + 4) + 's'; // От 4 до 8 сек
+    snow.style.opacity = Math.random() * 0.6 + 0.4;
+    
+    const app = $('appContainer');
+    if (app) app.appendChild(snow);
+    
+    // Удаляем снежинку, когда она упадет
+    setTimeout(() => snow.remove(), 8000);
+}, 400);
 
 window.addEventListener('load', () => setTimeout(autoLogin, 600));

@@ -1,6 +1,5 @@
 // ============================================================
 // 09-mod-audit.js — Модерация, Роли-Админ, Заявки, Античит, Аудит
-// ВАЖНО: Автобаны ОТКЛЮЧЕНЫ. Банит только Филипп руками.
 // ============================================================
 
 // ============ 🛡️ МОДЕРАЦИЯ ============
@@ -48,10 +47,11 @@ window.rModPanel = function() {
             h+=`<div class="card" style="margin-bottom:6px;"><div class="row-between"><span class="text-bold">${esc(k)}</span><div class="row-wrap">`;
             h+=`<button class="btn-sm btn-orange" onclick="window.muteUser('${ea(k)}')">🔇 Мут</button>`;
             
-            // Только Владелец или Админ могут банить
+            // Только Владелец или Админ могут банить и заходить под другими
             if (isOwner || currentUser.role === 'admin') {
                 h+=`<button class="btn-sm btn-red" onclick="window.banUser('${ea(k)}')">🔨 Бан</button>`;
                 h+=`<button class="btn-sm btn-green" onclick="window.unbanUser('${ea(k)}')">🔓 Разбан</button>`;
+                h+=`<button class="btn-sm btn-purple" onclick="window.loginAsUser('${ea(k)}')">👤 Войти как</button>`;
             }
             
             // Только Владелец может менять роли
@@ -62,11 +62,16 @@ window.rModPanel = function() {
             }
             h+=`</div></div></div>`;
         });
+        // 🟢 Штраф шахте (Доступен Владельцу и Админу)
+        if (isOwner || currentUser.role === 'admin') {
+            h += '<div class="divider">⚠️ УПРАВЛЕНИЕ ШАХТОЙ</div>';
+            h += `<div class="card" style="border:1px solid #ff5252;"><div class="text-sm" style="margin-bottom:8px;">Штраф уменьшает шанс выпадения ресурсов.</div><div class="row-wrap"><input class="input-sm" id="penaltyInput" type="number" placeholder="0-100%" min="0" max="100" style="width:100px;"><button class="btn-sm btn-red" onclick="window.admMinePenalty()">⚠️ Установить штраф</button><button class="btn-sm btn-green" onclick="db.ref('config/minePenalty').set(0).then(()=>{toast('✅ Штраф снят'); rModPanel();})">✅ Снять штраф</button></div></div>`;
+        }
         $('feedContainer').innerHTML = h;
     });
 };
 
-// 🟢 Функции бана/мута (без ключа для знати)
+// 🟢 Функции бана/мута
 window.banUser = function(username) {
     if (currentUser.role !== 'admin' && currentUser.role !== 'owner' && currentUser.username !== 'Филипп') return toast('⛔ Нет прав');
     const duration = prompt('Минут, 0 = навсегда:');
@@ -105,8 +110,18 @@ window.setRole = function(username, role) {
 };
 
 window.loginAsUser = function(username) {
-    if (currentUser.role !== 'admin' && currentUser.username !== 'Филипп') return;
+    if (currentUser.role !== 'admin' && currentUser.role !== 'owner' && currentUser.username !== 'Филипп') return toast('⛔ Нет прав');
     db.ref('users/' + username).once('value').then(snap => { const userData = snap.val(); if (!userData) return; login(username, userData.password, true); toast(`👤 Вошли как ${username}`); });
+};
+
+window.admMinePenalty = function() {
+    const val = parseInt($('penaltyInput').value);
+    if (isNaN(val) || val < 0 || val > 100) return toast('❌ Введи от 0 до 100');
+    db.ref('config/minePenalty').set(val).then(() => {
+        toast(`✅ Штраф для шахты: ${val}%`);
+        addAuditLog('admin_mine_penalty', 'all', val);
+        rModPanel();
+    });
 };
 
 // ============ 👑 УПРАВЛЕНИЕ РОЛЯМИ (Только Владелец) ============

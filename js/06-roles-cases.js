@@ -14,7 +14,7 @@ window.rRoles = function() {
         h += '<div class="text-sm" style="margin-bottom:6px;">За рубли (заявка админу) или за токены (мгновенно)</div>';
         Object.entries(ROLE_PRICES).forEach(([roleKey, prices]) => {
             const r = ROLES[roleKey];
-            const p30t = prices.d30 * 10, p90t = prices.d90 * 10, pFt = prices.forever * 10;
+            const p30t = prices.d30 * 20, p90t = prices.d90 * 20, pFt = prices.forever * 20;
             h += `<div class="card" style="margin-bottom:8px;"><div class="text-bold" style="display:flex; align-items:center; gap:8px;">${r.img ? `<img src="${r.img}" style="width:32px;height:32px;image-rendering:pixelated;" onerror="this.outerHTML='<span style=\\'font-size:24px;\\'>${r.emoji}</span>'">` : r.emoji} ${r.name}</div><div class="text-sm" style="margin-top:4px;">💳 За рубли</div><div class="row-wrap" style="margin-top:6px;"><button class="btn-sm btn-orange" onclick="window.buyRole('${roleKey}', 30, ${prices.d30})">30 дн. — ${prices.d30}₽</button><button class="btn-sm btn-purple" onclick="window.buyRole('${roleKey}', 90, ${prices.d90})">90 дн. — ${prices.d90}₽</button><button class="btn-sm btn-gold" onclick="window.buyRole('${roleKey}', -1, ${prices.forever})">♾️ Навсегда — ${prices.forever}₽</button></div><div class="text-sm" style="margin-top:8px;">💎 За токены</div><div class="row-wrap" style="margin-top:6px;"><button class="btn-sm btn-green" onclick="window.buyRoleWithTokens('${roleKey}', 30, ${p30t})">30 дн. — ${p30t}💎</button><button class="btn-sm btn-green" onclick="window.buyRoleWithTokens('${roleKey}', 90, ${p90t})">90 дн. — ${p90t}💎</button><button class="btn-sm btn-gold" onclick="window.buyRoleWithTokens('${roleKey}', -1, ${pFt})">♾️ Навсегда — ${pFt}💎</button></div></div>`;
         });
 
@@ -24,11 +24,19 @@ window.rRoles = function() {
         }
         h += `<div class="card" style="background: linear-gradient(135deg, #4a148c, #9c27b0, #ffd700); color: white; text-align: center; padding: 20px;"><div>${caseIcon(72)}</div><div style="font-weight: 900; font-size: 18px; margin-top: 8px;">ДОНАТ-КЕЙС</div><div style="font-size: 13px; opacity: 0.95; margin-top: 6px;">От Барона до Князя на 30 дней!</div><div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">Герцог в кейсе НЕ выпадает</div><div style="margin-top: 14px; display:grid; grid-template-columns: 1fr 1fr; gap:8px; max-width:340px; margin-left:auto; margin-right:auto;"><button class="btn-sm btn-gold" id="case1Btn" style="padding:10px 6px;">📦 Сундуки</button><button class="btn-sm btn-red" id="case2Btn" style="padding:10px 6px;">👹 Мобы</button><button class="btn-sm btn-purple" id="case3Btn" style="padding:10px 6px;">🎡 Рулетка</button><button class="btn-sm btn-orange" id="case4Btn" style="padding:10px 6px;">🃏 Карты</button></div><div style="font-size:11px; opacity:0.75; margin-top:10px;">99💎 за попытку • 🎁 кейсы можно дарить (🔄Обмен)</div></div>`;
 
+        h += '<div class="divider" style="margin-top:20px;">🆕 НОВЫЕ КЕЙСЫ</div>';
+        h += `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <button class="btn-sm btn-blue" id="case5Btn" style="padding:15px 10px; font-size:14px;">🏷️ Кейс с наклейками</button>
+            <button class="btn-sm btn-green" id="case6Btn" style="padding:15px 10px; font-size:14px;">🌿 Кейс с котостями</button>
+        </div>`;
+
         $('feedContainer').innerHTML = h;
         $('case1Btn').onclick = () => openCase('chests');
         $('case2Btn').onclick = () => openCase('mobs');
         $('case3Btn').onclick = () => openCase('roulette');
         $('case4Btn').onclick = () => openCase('cards');
+        $('case5Btn').onclick = () => openCase('stickers');
+        $('case6Btn').onclick = () => openCase('kotos');
     });
 };
 
@@ -112,6 +120,7 @@ window.buyTokenShopItem = function(itemId) {
         if (item.id === 'legend_badge') updates['legendBadge'] = true;
         if (item.id === 'emoji_custom') updates['customEmoji'] = true;
         if (item.id === 'theme_custom') updates['customTheme'] = true;
+        if (item.id === 'theme_newyear') updates['hasNewYearTheme'] = true;
         if (item.id === 'avatar_custom') updates['canSetAvatar'] = true;
         if (item.id === 'invite_friend') updates['inviteFriend'] = true;
         if (item.id === 'status_custom') updates['customStatus'] = extraText;
@@ -136,6 +145,7 @@ window.buyTokenShopItem = function(itemId) {
                 nick_anim: `✨ Анимация "${extraText}" активирована!`,
                 avatar_custom: '✅ Аватарка разблокирована!',
                 theme_custom: '🌈 Своя тема открыта! Открой 🎨 в шапке',
+                theme_newyear: '🎄 Новогодняя тема открыта! Открой 🎨 в шапке',
                 emoji_custom: '🎭 Кастомный эмодзи активирован!',
                 invite_friend: '🎫 Приглашение друга активировано!',
                 boost_2x: '⚡ ×2 койнов на 24 часа!',
@@ -228,6 +238,34 @@ window.openCase = function(type) {
         hint.textContent = 'Три карты. За одной — привилегия. Интуиция подскажет!';
         body.innerHTML = `<div class="cards-grid"><div class="card-item" data-i="0">🂠</div><div class="card-item" data-i="1">🂠</div><div class="card-item" data-i="2">🂠</div></div>`;
         document.querySelectorAll('.card-item').forEach(c => c.onclick = () => flipCard(c));
+    } else if (type === 'stickers') {
+        title.textContent = '🏷️ КЕЙС С НАКЛЕЙКАМИ';
+        hint.textContent = 'Нажми, чтобы открыть и получить наклейку в профиль!';
+        body.innerHTML = `<div style="text-align:center; padding:20px;"><div id="stickerResult" style="font-size:40px;"></div><button class="btn-gold" id="openStickerBtn" style="padding:12px 28px; border-radius:24px; border:none; font-weight:800; font-size:16px; cursor:pointer; margin-top:15px;">🏷️ ОТКРЫТЬ</button></div>`;
+        $('openStickerBtn').onclick = async () => {
+            const res = await chargeCase();
+            if (!res.ok) { toast(res.msg); overlay.classList.add('hidden'); return; }
+            const stickers = ['🐱', '🐾', '👑', '💎', '🌟', '🔥', '🌈', '🍀'];
+            const won = stickers[Math.floor(Math.random() * stickers.length)];
+            $('stickerResult').textContent = won;
+            await db.ref('users/' + currentUser.username + '/stickers').transaction(c => { c = c || []; c.push(won); return c; });
+            toast(`🎉 Ты получил наклейку: ${won}`);
+            addAuditLog('case_sticker', currentUser.username, 0);
+        };
+    } else if (type === 'kotos') {
+        title.textContent = '🌿 КЕЙС С КОТОСТЯМИ';
+        hint.textContent = 'Нажми, чтобы открыть и получить случайную котость!';
+        body.innerHTML = `<div style="text-align:center; padding:20px;"><div id="kotoResult" style="font-size:40px;"></div><button class="btn-gold" id="openKotoBtn" style="padding:12px 28px; border-radius:24px; border:none; font-weight:800; font-size:16px; cursor:pointer; margin-top:15px;">🌿 ОТКРЫТЬ</button></div>`;
+        $('openKotoBtn').onclick = async () => {
+            const res = await chargeCase();
+            if (!res.ok) { toast(res.msg); overlay.classList.add('hidden'); return; }
+            const kotos = ['🌿 Золотая черемша', '💎 Бриллиантовая котость', '💜 Аметистовая котость'];
+            const won = kotos[Math.floor(Math.random() * kotos.length)];
+            $('kotoResult').textContent = won;
+            await db.ref('users/' + currentUser.username + '/inventory/items/' + won).transaction(c => (c || 0) + 1);
+            toast(`🎉 Ты получил: ${won}!`);
+            addAuditLog('case_koto', currentUser.username, 0);
+        };
     }
 };
 

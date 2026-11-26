@@ -75,6 +75,7 @@ window.THEMES = {
     purple_gold:   { name: '🤴 Пурпур+золото',  cls: 'theme-purple_gold',     req: 'prints',        reqText: 'Принц+',            tp: 'tp-purple_gold' },
     rainbow:       { name: '👑✨ Радужная',     cls: 'theme-rainbow',         req: 'knyaz',         reqText: 'Князь+',            tp: 'tp-rainbow' },
     royal_blood:   { name: '🏰 Кровь+золото',   cls: 'theme-royal_blood',     req: 'gertsog',       reqText: 'Герцог+',           tp: 'tp-royal_blood' },
+    newyear:       { name: '🎄 Новогодняя',     cls: 'theme-newyear',         req: 'elita',         reqText: 'Элита+ / 20💎',     tp: 'tp-newyear' },
     custom:        { name: '🌈 Своя тема',      cls: 'theme-custom',          req: 'custom',        reqText: 'Токен-Шоп (5💎)',   tp: 'tp-custom' }
 };
 
@@ -213,6 +214,7 @@ window.TOKEN_SHOP_ITEMS = [
    { id: 'kotos_custom', icon: '🖌️', img: '10253124742.jpg', name: 'Котость на заказ', price: 5, cat: 'Котости', desc: 'Уникальная котость — её тебе нарисует админ в ближайшее время.' },
     { id: 'emoji_custom', icon: '🎭', img: null, name: 'Кастомный эмодзи', price: 3, cat: 'Котости', desc: 'Твой личный смайл рядом с ником в чате.' },
     { id: 'theme_custom', icon: '🌈', img: null, name: 'Своя тема', price: 5, cat: 'Котости', desc: 'Открывает тему 🌈 в модалке выбора темы.' },
+    { id: 'theme_newyear', icon: '🎄', img: null, name: 'Новогодняя тема', price: 20, cat: 'Котости', desc: 'Зимняя тема с ёлкой и подарками.' },
     { id: 'nick_anim', icon: '✨', img: null, name: 'Анимация ника', price: 4, cat: 'Котости', desc: 'Введи: огонь, вода, молния или радуга' },
     { id: 'avatar_custom', icon: '🐱', img: 'https://i.pinimg.com/736x/48/11/b7/4811b79d92aa70e602b16cca5727a198.jpg', name: 'Свой аватар', price: 3, cat: 'Котости', desc: 'Откроет загрузку фото на аватар (сразу).' },
     { id: 'vip_badge', icon: '👑', img: null, name: 'VIP-бейдж', price: 2, cat: 'Статус', desc: 'Особая отметка VIP в профиле.' },
@@ -315,7 +317,7 @@ window.getCurrentVipRole = (user) => {
 db.ref('config').once('value').then(snap => {
     if (!snap.exists()) {
         const u = {};
-        DEFAULT_USERS.forEach(x => u[x.username] = { password: x.password, role: x.role, coins: x.coins, tokens: x.username === 'Филипп' ? 'Infinity' : (x.tokens || 0), vipRole: null, vipExpiresAt: null, clanId: null, freeCase: 0 });
+        DEFAULT_USERS.forEach(x => u[x.username] = { password: x.password, role: x.role, coins: x.coins, tokens: x.username === 'Филипп' ? 'Infinity' : (x.tokens || 0), vipRole: null, vipExpiresAt: null, clanId: null, freeCase: 0, stars: 0 });
         db.ref('users').set(u);
         db.ref('messages').set([]);
         db.ref('tournaments').set([]);
@@ -334,7 +336,7 @@ db.ref('config').once('value').then(snap => {
         db.ref('fishingStats').set({});
         db.ref('clans').set({});
         db.ref('transfers').set([]);
-        db.ref('config').set({ wipeCount: 0, lastWipe: 0, maintenance: { active: false } });
+        db.ref('config').set({ wipeCount: 0, lastWipe: 0, maintenance: { active: false }, kotbitRate: 150000, lastKotbitUpdate: 0 });
     }
     db.ref('users/Филипп/role').once('value').then(s => {
         if (s.val() !== 'admin') {
