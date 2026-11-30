@@ -19,7 +19,8 @@ window.rCoins = function() {
             else if (daysLeft > 1) { grad = 'linear-gradient(135deg, #e65100, #ff9800)'; emoji = '🟠'; warning = 'Готовься!'; }
             else { grad = 'linear-gradient(135deg, #b71c1c, #ff0000)'; emoji = '🔴'; warning = 'ПОСЛЕДНИЙ ДЕНЬ!'; pulseStyle = 'animation: celebrateGlow 1s infinite;'; }
             const timerText = daysLeft <= 1 ? `${hoursLeft} ч` : `${daysLeft} дн.`;
-            let banner = `<div class="card" style="background: ${grad}; border: none; text-align: center; padding: 20px; color: white; box-shadow: 0 10px 40px rgba(0,0,0,0.4); ${pulseStyle}"><div style="font-size: 36px; margin-bottom: 6px;">${emoji}🐱💎</div><div style="font-weight: 900; font-size: 18px; letter-spacing: 1px;">${warning}</div><div style="font-size: 13px; opacity: 0.95; margin-top: 8px;">Койны сбрасываются, <b>токены остаются!</b></div><div style="font-weight: 700; font-size: 14px; margin-top: 10px;">⏳ До вайпа: <b id="wipeCountdown">${timerText}</b></div><div style="font-size: 11px; opacity: 0.8; margin-top: 4px;">Всего вайпов: ${cfg.wipeCount || 0} • Токены сгорят через ${6 - ((cfg.wipeCount || 0) % 6)} вайп(ов)</div></div>`;
+            // Оставляем только плашку с инфой, но без таймера
+            let banner = `<div class="card" style="background: ${grad}; border: none; text-align: center; padding: 20px; color: white; box-shadow: 0 10px 40px rgba(0,0,0,0.4); ${pulseStyle}"><div style="font-size: 36px; margin-bottom: 6px;">${emoji}🐱💎</div><div style="font-weight: 900; font-size: 18px; letter-spacing: 1px;">${warning}</div><div style="font-size: 13px; opacity: 0.95; margin-top: 8px;">Койны сбрасываются, <b>токены остаются!</b></div><div style="font-size: 11px; opacity: 0.8; margin-top: 10px;">Всего вайпов: ${cfg.wipeCount || 0} • Токены сгорят через ${6 - ((cfg.wipeCount || 0) % 6)} вайп(ов)</div></div>`;
             renderCoinsBody(banner, u);
             if (daysLeft <= 1) startWipeCountdown(nextWipe);
         });
@@ -32,6 +33,19 @@ window.renderCoinsBody = function(banner, u) {
     const myTokens = me.tokens;
     const isInfiniteTok = myTokens === Infinity || myTokens === "Infinity" || currentUser.username === 'Филипп';
     const currentVip = getCurrentVipRole(me);
+        // Проверяем, есть ли активное предупреждение о вайпе
+    db.ref('config/wipeWarning').once('value').then(warnSnap => {
+        const warn = warnSnap.val();
+        if (warn && warn.active) {
+            // Если предупреждение активно, меняем баннер на красный
+            banner = `<div class="card" style="background: linear-gradient(135deg, #b71c1c, #ff0000); border: 2px solid #ffd700; text-align: center; padding: 20px; color: white; box-shadow: 0 0 30px rgba(255,0,0,0.5); animation: glow 2s infinite;">
+                <div style="font-size: 40px;">🚨</div>
+                <div style="font-weight: 900; font-size: 22px; letter-spacing: 1px;">ВАЙП ЧЕРЕЗ 3 ДНЯ!</div>
+                <div style="font-size: 14px; margin-top: 8px;">Все койны сгорят! Успей потратить их на роли, кейсы или шахту!</div>
+                <div style="font-size: 12px; margin-top: 10px; opacity: 0.8;">Токены и ножи сохранятся.</div>
+            </div>`;
+        }
+    });
     let h = banner;
 
     if (!me.gift6Months) {

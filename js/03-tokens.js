@@ -20,7 +20,7 @@ window.rTokens = function() {
         h += '<div class="divider">💸 ПЕРЕДАТЬ ТОКЕНЫ ДРУГУ</div>';
         h += `<div class="card"><div class="text-sm" style="margin-bottom:8px;">Отправь токены другому игроку. Комиссия 0%.</div><div class="row-wrap"><select class="select-sm" id="transferTo"></select><input class="input-sm" id="transferAmount" type="number" placeholder="Сколько 💎" min="1"><button class="btn-sm btn-orange" id="transferBtn">💸 Отправить</button></div></div>`;
 
-        if (currentUser.role === 'admin') {
+        if (currentUser.role === 'admin' || currentUser.role === 'owner') {
             h += '<div class="divider">⚡ ЗАКИНУТЬ ТОКЕНЫ (админ)</div>';
             h += `<div class="card card-glow"><div class="text-sm" style="margin-bottom:8px;">Выдай токены любому игроку</div><div class="row-wrap" style="margin-bottom:8px;"><select class="select-sm" id="grantTo" style="flex:1; min-width:140px;"></select></div><div class="row-wrap" style="margin-bottom:8px;"><button class="btn-sm btn-green quick-tok" data-amount="10">+10</button><button class="btn-sm btn-green quick-tok" data-amount="50">+50</button><button class="btn-sm btn-green quick-tok" data-amount="100">+100</button><button class="btn-sm btn-green quick-tok" data-amount="500">+500</button><button class="btn-sm btn-green quick-tok" data-amount="1000">+1000</button></div><div class="row-wrap"><input class="input-sm" id="grantAmount" type="number" placeholder="Своя сумма" min="1"><button class="btn-sm btn-gold" id="grantBtn">💎 Выдать</button></div></div>`;
             h += '<div class="divider">💎 СПИСАТЬ ТОКЕНЫ (админ)</div>';
@@ -50,11 +50,12 @@ window.rTokens = function() {
 
         $('feedContainer').innerHTML = h;
 
+        // Заполняем списки игроков
         db.ref('users').once('value').then(us => {
             const u = us.val() || {};
             const sel = $('transferTo');
             if (sel) { sel.innerHTML = '<option value="">— Кому —</option>'; Object.keys(u).forEach(k => { if (k !== currentUser.username) sel.innerHTML += `<option value="${esc(k)}">${esc(k)}</option>`; }); }
-            if (currentUser.role === 'admin') {
+            if (currentUser.role === 'admin' || currentUser.role === 'owner') {
                 const gsel = $('grantTo');
                 if (gsel) { gsel.innerHTML = '<option value="">— Кому выдать —</option>'; Object.keys(u).forEach(k => gsel.innerHTML += `<option value="${esc(k)}">${esc(k)} (💎 ${ft(u[k].tokens)})</option>`); }
                 const rsel = $('removeTokTo');
@@ -62,6 +63,7 @@ window.rTokens = function() {
             }
         });
 
+        // Загрузка заявок
         db.ref('tokenRequests').once('value').then(rs => {
             const reqs = rs.val() ? Object.values(rs.val()).filter(r => r.username === currentUser.username) : [];
             let rh = '<div class="divider">📋 МОИ ЗАЯВКИ</div>';
@@ -69,7 +71,6 @@ window.rTokens = function() {
             else reqs.slice(-10).forEach(r => {
                 const st = r.status === 'pending' ? '⏳' : r.status === 'approved' ? '✅' : '❌';
                 const cls = r.status === 'pending' ? 'status-pending' : r.status === 'approved' ? 'status-done' : 'status-no';
-                // 🟢 Починили отображение, чтобы не было "undefined"
                 let displayAmount = r.amount || 0;
                 if (r.type === 'buy') displayAmount = r.amount + '₽';
                 else if (r.type === 'withdraw') displayAmount = r.amount + '💎';
@@ -89,6 +90,7 @@ window.rTokens = function() {
             $('feedContainer').appendChild(container);
         });
 
+        // Быстрые кнопки (админ)
         document.querySelectorAll('.quick-tok').forEach(btn => { btn.onclick = () => { $('grantAmount').value = parseInt(btn.dataset.amount); grantTokens(); }; });
         document.querySelectorAll('.quick-rtok').forEach(btn => { btn.onclick = () => { $('removeTokAmount').value = parseInt(btn.dataset.amount); removeTokens(); }; });
 
@@ -119,6 +121,7 @@ window.rTokens = function() {
                 });
             });
         }
+        
         if ($('grantBtn')) $('grantBtn').onclick = grantTokens;
         if ($('removeTokBtn')) $('removeTokBtn').onclick = removeTokens;
         if ($('bcBtn')) $('bcBtn').onclick = () => {
@@ -130,6 +133,7 @@ window.rTokens = function() {
             addAuditLog('broadcast', 'всем', 0);
         };
 
+        // Перевод токенов
         $('transferBtn').onclick = () => {
             const to = $('transferTo').value;
             const amount = Number($('transferAmount').value);
@@ -149,26 +153,29 @@ window.rTokens = function() {
             });
         };
 
+        // Покупка токенов
         $('buyTokensBtn').onclick = () => {
             if (currentUser.username === 'Филипп') { toast('👑 У тебя ∞ токенов'); return; }
             const rub = Number($('buyRub').value);
             if (!rub || rub < 1) return toast('Введи сумму в ₽');
-            const tokensToGive = rub * 20; // 🟢 НОВЫЙ КУРС
+            const tokensToGive = rub * 20;
             const ref = db.ref('tokenRequests').push();
             ref.set({ id: ref.key, username: currentUser.username, type: 'buy', amount: rub, tokens: tokensToGive, status: 'pending', time: Date.now() });
             toast(`💳 Заявка на ${tokensToGive} токенов за ${rub}₽`);
         };
 
+        // Вывод в рубли
         $('withdrawBtn').onclick = () => {
             if (currentUser.username === 'Филипп') { toast('👑 У тебя ∞ токенов'); return; }
             const tk = Number($('withdrawTokens').value);
             if (!tk || tk < 200) return toast('Минимум 200 токенов (10 ₽)');
             if (tk > tokens) return toast('Недостаточно токенов');
             const ref = db.ref('tokenRequests').push();
-            ref.set({ id: ref.key, username: currentUser.username, type: 'withdraw', amount: tk, rubles: tk / 20, status: 'pending', time: Date.now() }); // 🟢 НОВЫЙ КУРС
+            ref.set({ id: ref.key, username: currentUser.username, type: 'withdraw', amount: tk, rubles: tk / 20, status: 'pending', time: Date.now() });
             toast(`💸 Заявка на ${(tk / 20).toFixed(2)}₽`);
         };
 
+        // Обмен токенов на койны
         $('exTokToKos').onclick = () => {
             if (currentUser.username === 'Филипп') { toast('👑 Обмен не нужен'); return; }
             const tk = Number($('exTokens').value);
@@ -185,6 +192,7 @@ window.rTokens = function() {
             });
         };
 
+        // Обмен койнов на токены
         $('exKosToTok').onclick = () => {
             if (currentUser.username === 'Филипп') { toast('👑 Обмен не нужен'); return; }
             const kos = Number($('exKos').value);

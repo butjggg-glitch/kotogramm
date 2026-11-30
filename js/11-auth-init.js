@@ -131,10 +131,10 @@ window.listen = function() {
         if (activeTab === 'coins') rCoins();
         else if (activeTab === 'shop') rShop();
         else if (activeTab === 'exchange') rExchange();
-        else if (activeTab === 'tokens') rTokens();
+        else if (activeTab === 'tokens') rTokens(); // 👈 ТЕПЕРЬ ТОКЕНЫ ВЫЗЫВАЮТ rTokens
         else if (activeTab === 'roles') rRoles();
         else if (activeTab === 'abilities') rAbilities();
-        else if (activeTab === 'tokenshop') rTokenShop();
+        else if (activeTab === 'tokenshop') rTokenShop(); // 👈 А ТОКЕН-ШОП ВЫЗЫВАЕТ rTokenShop
         else if (activeTab === 'wintop') rWinTop();
         else if (activeTab === 'clan') rClan();
         else if (activeTab === 'events') rEvents();
@@ -162,10 +162,10 @@ window.switchTab = function(t) {
     document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.tab === t));
     
     if (t === 'coins') rCoins();
-    else if (t === 'tokens') rTokens();
+    else if (t === 'tokens') rTokens(); // 👈 ИСПРАВЛЕНО ЗДЕСЬ
     else if (t === 'roles') rRoles();
     else if (t === 'abilities') rAbilities();
-    else if (t === 'tokenshop') rTokenShop();
+    else if (t === 'tokenshop') rTokenShop(); // 👈 ИСПРАВЛЕНО ЗДЕСЬ
     else if (t === 'shop') rShop();
     else if (t === 'exchange') rExchange();
     else if (t === 'clan') rClan();
@@ -195,7 +195,7 @@ window.switchTab = function(t) {
     else if (t === 'cases') { if (window.rCases) window.rCases(); }
     else if (t === 'myknives') { if (window.rMyKnives) window.rMyKnives(); }
     else if (t === 'kotbit') { if (window.rKotbit) window.rKotbit(); }
-    else if (t === 'upgknife') { if (window.rKnifeUpgrader) window.rKnifeUpgrader(); } // <--- АПГРЕЙД НОЖЕЙ
+    else if (t === 'upgknife') { if (window.rKnifeUpgrader) window.rKnifeUpgrader(); }
 };
 
 // ============ АВТОРИЗАЦИЯ ============
@@ -317,7 +317,8 @@ setInterval(() => {
     snow.className = 'ny-snow';
     
     // Случайный выбор смайлика
-    const emojis = ['❄️', '❄️', '❄️', '🎁', '🎄']; 
+        // Случайный выбор смайлика (ТОЛЬКО СНЕЖИНКИ)
+    const emojis = ['❄️', '❄️', '❄️', '❄️', '❄️']; 
     snow.textContent = emojis[Math.floor(Math.random() * emojis.length)];
     
     // Случайная позиция, размер и скорость
@@ -333,4 +334,73 @@ setInterval(() => {
     setTimeout(() => snow.remove(), 8000);
 }, 400);
 
+// ============================================================
+// 🍃 СВАЙПЫ МЕЖДУ ВКЛАДКАМИ
+// ============================================================
+let touchStartX = 0;
+let touchStartY = 0;
+let touchEndX = 0;
+let touchEndY = 0;
+
+const mainApp = $('mainApp');
+
+mainApp.addEventListener('touchstart', (e) => {
+    touchStartX = e.changedTouches[0].screenX;
+    touchStartY = e.changedTouches[0].screenY;
+}, { passive: true });
+
+mainApp.addEventListener('touchend', (e) => {
+    touchEndX = e.changedTouches[0].screenX;
+    touchEndY = e.changedTouches[0].screenY;
+    
+    const diffX = touchEndX - touchStartX;
+    const diffY = touchEndY - touchStartY;
+
+    // Проверяем, что это именно горизонтальный свайп (а не скролл)
+    if (Math.abs(diffX) > 50 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
+        
+        // Получаем список всех вкладок из меню
+        const navItems = Array.from(document.querySelectorAll('.nav-item'));
+        const currentIndex = navItems.findIndex(item => item.classList.contains('active'));
+        
+        if (currentIndex === -1) return;
+
+        let targetTab = null;
+        let direction = '';
+
+        // Свайп влево (открываем следующую вкладку)
+        if (diffX < 0 && currentIndex < navItems.length - 1) {
+            targetTab = navItems[currentIndex + 1].dataset.tab;
+            direction = 'left';
+        } 
+        // Свайп вправо (открываем предыдущую вкладку)
+        else if (diffX > 0 && currentIndex > 0) {
+            targetTab = navItems[currentIndex - 1].dataset.tab;
+            direction = 'right';
+        }
+
+        if (targetTab) {
+            // 1. Добавляем эффект ветра
+            const wind = document.createElement('div');
+            wind.className = 'wind-effect';
+            document.body.appendChild(wind);
+            setTimeout(() => wind.remove(), 400);
+
+            // 2. Анимация контента
+            const feed = $('feedContainer');
+            feed.classList.remove('slide-right', 'slide-left');
+            void feed.offsetWidth; // Хак для перезапуска анимации
+            feed.classList.add(direction === 'left' ? 'slide-left' : 'slide-right');
+
+            // 3. Переключаем вкладку
+            switchTab(targetTab);
+            
+            // 4. Прокручиваем меню, чтобы активная кнопка была видна
+            const targetBtn = navItems.find(item => item.dataset.tab === targetTab);
+            if (targetBtn) {
+                targetBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
+        }
+    }
+}, { passive: true });
 window.addEventListener('load', () => setTimeout(autoLogin, 600));

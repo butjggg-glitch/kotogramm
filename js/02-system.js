@@ -23,7 +23,7 @@ window.hasThemeAccess = function(themeId) {
     if (!theme.req) return true;
     if (theme.req === 'custom') return currentUser.customTheme === true;
     
-    // 🟢 Проверка для Новогодней темы
+    // Проверка для Новогодней темы
     if (themeId === 'newyear') {
         return currentUser.hasNewYearTheme === true || (currentUser.role === 'admin');
     }
@@ -96,15 +96,60 @@ window.runWipe = function(currentWipeCount) {
     db.ref('users').once('value').then(snap => {
         const users = snap.val() || {};
         const updates = {};
+        
+        // 🟢 ЛОТЕРЕЯ СНЕЖИНОК (Розыгрыш 100 000 койнов)
+        let totalSnowflakes = 0;
+        const playersSnow = [];
+        
+        Object.entries(users).forEach(([name, u]) => {
+            const snow = u.snowflakes || 0;
+            if (snow > 0 && name !== 'Филипп') {
+                totalSnowflakes += snow;
+                playersSnow.push({ name, snow });
+            }
+        });
+
+        let lotteryWinner = null;
+        if (totalSnowflakes > 0) {
+            let rand = Math.random() * totalSnowflakes;
+            let currentSum = 0;
+            for (const p of playersSnow) {
+                currentSum += p.snow;
+                if (rand <= currentSum) {
+                    lotteryWinner = p.name;
+                    break;
+                }
+            }
+        }
+
+        if (lotteryWinner) {
+            updates[`users/${lotteryWinner}/coins`] = (users[lotteryWinner].coins === Infinity ? 0 : (users[lotteryWinner].coins || 0)) + 100000;
+            db.ref('messages').push({ 
+                username: '📢 SYSTEM', 
+                text: `🎉 ЛОТЕРЕЯ ВАЙПА! Игрок ${lotteryWinner} выиграл 100 000 🐾 (у него было ${users[lotteryWinner].snowflakes || 0} снежинок)!`, 
+                timestamp: firebase.database.ServerValue.TIMESTAMP, 
+                isSystem: true 
+            });
+        }
+
         const sorted = Object.entries(users).filter(([name, u]) => name !== 'Филипп' && u.coins !== Infinity && u.coins !== "Infinity").sort((a, b) => (b[1].coins || 0) - (a[1].coins || 0));
         const investSorted = Object.entries(users).filter(([name, u]) => name !== 'Филипп' && (u.wipeInvest || 0) > 0).sort((a, b) => (b[1].wipeInvest || 0) - (a[1].wipeInvest || 0));
+        
         Object.entries(users).forEach(([name, u]) => {
             if (name !== 'Филипп' && u.role !== 'admin' && u.role !== 'owner') {
-                updates[`users/${name}/coins`] = 500;
+                if (name !== lotteryWinner) {
+                    updates[`users/${name}/coins`] = 500;
+                }
             }
+            
+            // СБРАСЫВАЕМ СНЕЖИНКИ И КАЛЕНДАРЬ
+            updates[`users/${name}/snowflakes`] = 0;
+            updates[`users/${name}/adventClaimed`] = null;
+            
             updates[`users/${name}/vipRole`] = null;
             updates[`users/${name}/vipExpiresAt`] = null;
             if (shouldWipeTokens && name !== 'Филипп') updates[`users/${name}/tokens`] = 5;
+            
             const rank = sorted.findIndex(([n]) => n === name) + 1;
             const medals = ['🥇', '🥈', '🥉'];
             const topText = rank > 0 && rank <= 3 ? medals[rank - 1] + ' Топ-' + rank : (rank > 0 ? 'Топ-' + rank : '—');
@@ -114,6 +159,7 @@ window.runWipe = function(currentWipeCount) {
             if (oldHistory.length > 20) oldHistory.shift();
             updates[`users/${name}/wipeHistory`] = oldHistory;
             updates[`users/${name}/totalWipes`] = (u.totalWipes || 0) + 1;
+            
             const invest = u.wipeInvest || 0;
             if (invest > 0) {
                 const investRank = investSorted.findIndex(([n]) => n === name) + 1;
@@ -131,7 +177,7 @@ window.runWipe = function(currentWipeCount) {
             updates[`users/${name}/wipeInvestToday`] = 0;
             updates[`users/${name}/wipeInvestDate`] = '';
 
-            // 🟢 СОХРАНЯЕМ ШАХТУ И НОЖИ ОТ ВАЙПА
+            // 🟢 СОХРАНЯЕМ ШАХТУ, НОЖИ И ЗВЁЗДЫ ОТ ВАЙПА
             if (u.inventory) updates[`users/${name}/inventory`] = u.inventory;
             if (u.stars) updates[`users/${name}/stars`] = u.stars;
         });
@@ -143,7 +189,10 @@ window.runWipe = function(currentWipeCount) {
         updates['auction'] = { status: 'active', item: '🎁 Таинственный приз', highestBid: 0, highestBidder: '', bids: {} };
         updates['config/wipeCount'] = newCount;
         updates['config/lastWipe'] = Date.now();
-        db.ref().update(updates).then(() => { toast(shouldWipeTokens ? `🚨 ВАЙП #${newCount}! Токены сброшены. Всем +500🐾 +5💎` : `🚨 ВАЙП #${newCount}! Всем +500🐾 +5💎`); });
+        
+        db.ref().update(updates).then(() => { 
+            toast(shouldWipeTokens ? `🚨 ВАЙП #${newCount}! Токены сброшены. Всем +500🐾 +5💎` : `🚨 ВАЙП #${newCount}! Всем +500🐾 +5💎`); 
+        });
     });
 };
 
@@ -268,24 +317,43 @@ window.listenMaintenance = function() {
         }, 1000);
     });
 };
+
+// ============ 🚨 ПРЕДУПРЕЖДЕНИЕ О ВАЙПЕ ============
+window.triggerWipeWarning = function() {
+    db.ref('config/wipeWarning').set({
+        active: true,
+        time: Date.now()
+    }).then(() => {
+        db.ref('messages').push({
+            username: '📢 SYSTEM',
+            text: '🚨 ВНИМАНИЕ! ЧЕРЕЗ 3 ДНЯ ВАЙП! Койны сгорят, успейте потратить!',
+            timestamp: firebase.database.ServerValue.TIMESTAMP,
+            isSystem: true
+        });
+        toast('🚨 Предупреждение о вайпе запущено!');
+    });
+};
+
+window.cancelWipeWarning = function() {
+    db.ref('config/wipeWarning').set({ active: false }).then(() => {
+        toast('✅ Предупреждение о вайпе отключено');
+    });
+};
+
 // ============================================================
 // 🟢 СИСТЕМА ПЕРЕКЛЮЧЕНИЯ ВКЛАДОК (ДОБАВЛЕНО ДЛЯ АПГРЕЙДЕРА)
 // ============================================================
 window.addEventListener('DOMContentLoaded', () => {
-    // Находим все кнопки в меню
     const navItems = document.querySelectorAll('.nav-item');
     
     navItems.forEach(btn => {
         btn.addEventListener('click', function(e) {
-            // Убираем активный класс у всех
             navItems.forEach(b => b.classList.remove('active'));
-            // Добавляем активный класс текущей
             this.classList.add('active');
 
             const tab = this.getAttribute('data-tab');
-            if (!tab) return; // Если у кнопки нет data-tab, ничего не делаем
+            if (!tab) return;
 
-            // Вызываем нужную функцию
             if (tab === 'coins') window.rCoins && rCoins();
             else if (tab === 'tokens') window.rTokenShop && rTokenShop();
             else if (tab === 'roles') window.rRoles && rRoles();
@@ -315,8 +383,9 @@ window.addEventListener('DOMContentLoaded', () => {
             else if (tab === 'events') window.rEvents && rEvents();
             else if (tab === 'game') window.rGame && rGame();
             else if (tab === 'craft') window.rCraft && rCraft();
-            else if (tab === 'upgrader') window.rUpgrader && rUpgrader(); // <--- ВЫЗОВ АПГРЕЙДЕРА
-            else if (tab === 'upgknife') window.rKnifeUpgrader && rKnifeUpgrader(); // <--- АПГРЕЙД НОЖЕЙ
+            else if (tab === 'upgrader') window.rUpgrader && rUpgrader();
+            else if (tab === 'upgknife') window.rKnifeUpgrader && rKnifeUpgrader(); 
+            else if (tab === 'advent') window.rAdvent && rAdvent(); 
         });
     });
 });

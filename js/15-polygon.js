@@ -51,7 +51,7 @@ window.rPolygon = function() {
             <div class="text-sm">2. У тебя есть <b>0.5 секунды</b>, чтобы по ней кликнуть.</div>
             <div class="text-sm">3. Попал — <b>+1 ⭐</b>, промахнулся — минус очки.</div>
             <div class="text-sm">4. Следующая мишень появится через <b>1 секунду</b>.</div>
-            <div class="text-sm" style="margin-top:6px; color:var(--accent);">Звёзды можно будет обменять на кейсы (скоро)!</div>
+            <div class="text-sm" style="margin-top:6px; color:var(--accent);">Звёзды можно будет обменять на кейсы(коза) </div>
         </div>`;
 
         $('feedContainer').innerHTML = h;

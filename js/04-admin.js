@@ -99,6 +99,8 @@ window.rAdminPanel = function() {
     h += `<div class="admin-action" onclick="window.admNickAnim()"><div class="admin-action-icon">✨</div><div class="admin-action-name">Анимация Ника</div></div>`;
     h += `<div class="admin-action" onclick="window.admMinePenalty()" style="border-color:#ff5252;"><div class="admin-action-icon">⚠️</div><div class="admin-action-name">Штраф Шахте</div></div>`;
     h += '</div>';
+    h += `<div class="admin-action" onclick="window.triggerWipeWarning()"><div class="admin-action-icon">🚨</div><div class="admin-action-name">Предупредить о вайпе</div></div>`;
+    h += `<div class="admin-action" onclick="window.cancelWipeWarning()"><div class="admin-action-icon">✅</div><div class="admin-action-name">Отменить предупреждение</div></div>`;
 
     h += '<div class="admin-section">📊 СТАТИСТИКА СЕРВЕРА</div>';
     h += `<div class="card" id="admStatsCard"><div class="text-sm">Загрузка...</div></div>`;

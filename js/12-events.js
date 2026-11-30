@@ -1,5 +1,5 @@
 // ============================================================
-// 12-events.js — Глобальные ивенты (Метеор, Маяк, Сундук, Сапёр)
+// 12-events.js — Ивенты (Дед Мороз) и Голосование
 // ============================================================
 
 let currentEvent = null;
@@ -13,18 +13,82 @@ window.listenEvents = function() {
     autoEventCheckInterval = setInterval(() => {
         if (!currentUser) return;
         
+        // Проверяем активный ивент
         db.ref('events/active').once('value').then(s => {
-            if (s.exists() && s.val().status !== 'ended') return;
+            const ev = s.val();
+            if (ev && ev.status !== 'ended') return;
             
-            db.ref('events/lastEventTime').once('value').then(timeSnap => {
-                const lastTime = timeSnap.val() || 0;
-                const now = Date.now();
-                const waitTime = 1200000; 
+            // Проверяем голосование
+            db.ref('events/voting').once('value').then(vSnap => {
+                const v = vSnap.val();
                 
-                if (now - lastTime > waitTime) startRandomEvent();
+                // Если голосование активно, но время вышло — завершаем его
+                if (v && v.active) {
+                    if (Date.now() > v.endTime) {
+                        let maxVotes = -1;
+                        let winner = 'santa_gifts';
+                        Object.entries(v.votes).forEach(([opt, count]) => {
+                            if (count > maxVotes) { maxVotes = count; winner = opt; }
+                        });
+                        db.ref('events/voting').update({ active: false });
+                        startSpecificEvent(winner);
+                    }
+                    return; // Если голосование идет, новый ивент не запускаем
+                }
+
+                // Проверяем время последнего ивента
+                db.ref('events/lastEventTime').once('value').then(timeSnap => {
+                    const lastTime = timeSnap.val() || 0;
+                    const now = Date.now();
+                    const waitTime = 1200000; // 20 минут
+                    
+                    if (now - lastTime > waitTime) {
+                        if (Math.random() < 0.5) startEventVoting();
+                        else startRandomEvent();
+                    }
+                });
             });
         });
     }, 1000);
+};
+
+// Запуск голосования
+window.startEventVoting = function() {
+    db.ref('events/active').once('value').then(s => {
+        if (s.exists() && s.val().status !== 'ended') return;
+        
+        db.ref('events/voting').set({
+            active: true,
+            endTime: Date.now() + 60000,
+            options: ['santa_gifts', 'killer_chest', 'meteor_shower'],
+            votes: { santa_gifts: 0, killer_chest: 0, meteor_shower: 0 }
+        });
+        
+        db.ref('messages').push({ 
+            username: '📢 SYSTEM', 
+            text: '🗳️ ГОЛОСОВАНИЕ! Какой ивент запустить? Перейдите во вкладку «Ивенты» и сделайте выбор!', 
+            timestamp: firebase.database.ServerValue.TIMESTAMP, 
+            isSystem: true 
+        });
+    });
+};
+
+window.startSpecificEvent = function(type) {
+    db.ref('events/lastEventTime').set(Date.now());
+    db.ref('events/voting').update({ active: false });
+
+    const ev = {
+        type: type,
+        status: 'waiting',
+        startTime: Date.now(),
+        endTime: Date.now() + 60000, 
+        participants: {}
+    };
+    db.ref('events/active').set(ev);
+    db.ref('events/lastType').set(type);
+    
+    const msg = type === 'santa_gifts' ? '🎅 ВНИМАНИЕ! Дед Мороз сбросил подарки! Успей поймать их!' : '🎁 ВНИМАНИЕ! На карте появился «Сундук Убийца»!';
+    db.ref('messages').push({ username: '📢 SYSTEM', text: msg, timestamp: firebase.database.ServerValue.TIMESTAMP, isSystem: true });
 };
 
 window.startRandomEvent = function() {
@@ -33,35 +97,18 @@ window.startRandomEvent = function() {
         
         db.ref('events/lastType').once('value').then(typeSnap => {
             const lastType = typeSnap.val();
-            const types = ['killer_chest', 'meteor_shower', 'killer_lighthouse', 'minesweeper'];
+            const types = ['killer_chest', 'santa_gifts', 'killer_lighthouse', 'minesweeper'];
             let nextType = types[Math.floor(Math.random() * types.length)];
             if (nextType === lastType) nextType = types[(types.indexOf(nextType) + 1) % types.length];
             
-            const ev = {
-                type: nextType,
-                status: 'waiting',
-                startTime: Date.now(),
-                endTime: Date.now() + 60000, 
-                participants: {}
-            };
-            
-            db.ref('events/active').set(ev);
-            db.ref('events/lastEventTime').set(Date.now());
-            db.ref('events/lastType').set(ev.type);
-            
-            let msg = '🎁 ВНИМАНИЕ! На карте появился «Сундук Убийца»!';
-            if (nextType === 'meteor_shower') msg = '☄️ ВНИМАНИЕ! Начинается «Кото-Метеор»! Успей собрать падающие призы!';
-            if (nextType === 'killer_lighthouse') msg = '🗼 ВНИМАНИЕ! Захвати «Маяк-Киллер»! Выталкивай других и получай монеты!';
-            if (nextType === 'minesweeper') msg = '💣 ВНИМАНИЕ! Начинается «Кото-Сапёр»! Найди монеты и не подорвись на бомбах!';
-
-            db.ref('messages').push({ username: '📢 SYSTEM', text: msg, timestamp: firebase.database.ServerValue.TIMESTAMP, isSystem: true });
+            startSpecificEvent(nextType);
         });
     });
 };
 
 window.forceStartEvent = function() {
     db.ref('events/active').remove().then(() => {
-        db.ref('events/lastEventTime').set(0);
+        db.ref('events/voting').remove();
         startRandomEvent();
         toast('🚀 Ивент запущен!');
     });
@@ -71,8 +118,59 @@ window.rEvents = function() {
     if (eventsListener) db.ref('events/active').off('value', eventsListener);
     if (eventTickInterval) { clearInterval(eventTickInterval); eventTickInterval = null; }
 
-    eventsListener = db.ref('events/active').on('value', snap => {
-        const ev = snap.val();
+    let currentVoteState = null;
+    let currentEventState = null;
+    let isResolvingVote = false;
+
+    function renderEventsUI() {
+        // 1. Если активно голосование
+        if (currentVoteState && currentVoteState.active) {
+            
+            // Проверяем, не вышло ли время
+            if (Date.now() > currentVoteState.endTime) {
+                if (!isResolvingVote) {
+                    isResolvingVote = true;
+                    let maxVotes = -1;
+                    let winner = 'santa_gifts';
+                    Object.entries(currentVoteState.votes).forEach(([opt, count]) => {
+                        if (count > maxVotes) { maxVotes = count; winner = opt; }
+                    });
+                    db.ref('events/voting').update({ active: false }).then(() => {
+                        startSpecificEvent(winner);
+                        isResolvingVote = false;
+                    });
+                }
+                return; 
+            }
+
+            let h = '<div class="divider">🗳️ ГОЛОСОВАНИЕ ЗА ИВЕНТ</div>';
+            h += `<div class="card" style="text-align:center; padding:20px; background:linear-gradient(135deg, #1a1a2e, #16213e); color:white;">`;
+            h += `<div style="font-size:30px; margin-bottom:10px;">🎅 vs 🎁</div>`;
+            h += `<div class="text-bold" style="margin-bottom:10px;">Какой ивент запустить?</div>`;
+            
+            const timeLeft = Math.max(0, Math.ceil((currentVoteState.endTime - Date.now()) / 1000));
+            h += `<div class="vote-timer" style="font-size:20px; font-weight:900; color:#ffd700; margin-bottom:15px;">⏳ ${timeLeft} сек</div>`;
+            
+            currentVoteState.options.forEach(opt => {
+                let name = opt === 'santa_gifts' ? '🎅 Дед Мороз' : (opt === 'killer_chest' ? '🎁 Сундук' : '☄️ Метеор');
+                h += `<button class="btn-sm btn-purple vote-btn" data-vote="${opt}" style="width:100%; margin-bottom:5px; padding:10px;">${name} (${currentVoteState.votes[opt] || 0})</button>`;
+            });
+            
+            h += `</div>`;
+            $('feedContainer').innerHTML = h;
+            
+            document.querySelectorAll('.vote-btn').forEach(btn => {
+                btn.onclick = () => {
+                    const vote = btn.dataset.vote;
+                    db.ref('events/voting/votes/' + vote).transaction(vc => (vc || 0) + 1);
+                    toast('✅ Твой голос учтен!');
+                };
+            });
+            return; 
+        }
+
+        // 2. Если голосования нет, показываем ивент
+        const ev = currentEventState;
         db._eventsCache = ev;
         const now = Date.now();
         
@@ -133,30 +231,67 @@ window.rEvents = function() {
             }
         }
 
-        // --- МЕТЕОР ---
-        else if (ev.type === 'meteor_shower') {
+        // --- ДЕД МОРОЗ (ПОДАРКИ) ---
+        else if (ev.type === 'santa_gifts') {
             if (ev.status === 'waiting') {
-                h += `<div class="card" style="background: linear-gradient(135deg, #1565c0, #42a5f5); color: white; text-align: center; padding: 30px;">
-                    <div style="font-size: 80px; margin-bottom: 10px;">☄️</div>
-                    <div class="text-bold" style="font-size: 24px;">КОТО-МЕТЕОР</div>
-                    <div class="event-timer-text" style="font-size: 30px; font-weight: 900; margin-top: 15px;">⏳ ${Math.ceil((ev.endTime - now)/1000)} сек</div>
+                h += `<div class="card" style="background: linear-gradient(135deg, #b71c1c, #c62828); color: white; text-align: center; padding: 30px; border: 3px solid #ffd700; border-radius: 16px;">
+                    <div style="font-size: 80px; margin-bottom: 10px; animation: float 2s infinite;">🎅</div>
+                    <div class="text-bold" style="font-size: 24px;">ДЕД МОРОЗ ЕДЕТ!</div>
+                    <div style="font-size: 14px; margin-top: 10px;">Приготовься ловить подарки!</div>
+                    <div class="event-timer-text" style="font-size: 30px; font-weight: 900; margin-top: 15px; color: #ffd700;">⏳ ${Math.ceil((ev.endTime - now)/1000)} сек</div>
                 </div>`;
             } else if (ev.status === 'active') {
-                const meteors = ev.meteors || {};
-                h += `<div class="divider">☄️ ЛОВИ МЕТЕОРЫ!</div><div style="position:relative; width:100%; height:400px; background:#0a0a15; border-radius:12px; overflow:hidden; border:2px solid #42a5f5;">`;
-                Object.entries(meteors).forEach(([id, m]) => {
-                    if (!m.taken) h += `<div class="meteor-item" data-id="${id}" style="position:absolute; left:${m.x}%; top:${m.y}%; font-size:40px; cursor:pointer; transition: top 0.5s linear;">${m.emoji}</div>`;
+                const gifts = ev.gifts || {};
+                h += `<div class="divider">🎁 ЛОВИ ПОДАРКИ!</div>
+                <div id="giftsContainer" style="position:relative; width:100%; height:400px; background: linear-gradient(180deg, #0a1428 0%, #1e3462 100%); border-radius:12px; overflow:hidden; border:2px solid #ffd700; box-shadow: inset 0 0 30px rgba(0,0,0,0.8);">
+                    <div style="position:absolute; inset:0; background-image: radial-gradient(white 1px, transparent 1px); background-size: 50px 50px; opacity:0.2; pointer-events:none;"></div>`;
+                
+                Object.entries(gifts).forEach(([id, g]) => {
+                    if (!g.taken) {
+                        h += `<div class="gift-item" data-id="${id}" style="position:absolute; left:${g.x}%; top:${g.y}%; font-size:50px; cursor:pointer; filter: drop-shadow(0 0 10px rgba(255,215,0,0.5));" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'">${g.emoji}</div>`;
+                    }
                 });
                 h += `</div>`;
+                
                 setTimeout(() => {
-                    document.querySelectorAll('.meteor-item').forEach(el => {
+                    document.querySelectorAll('.gift-item').forEach(el => {
+                        const initialTop = parseFloat(el.style.top);
+                        const duration = 30000;
+                        const startTime = Date.now();
+                        const speed = (450 - initialTop) / duration;
+
+                        function fall() {
+                            if (!el.parentNode) return;
+                            const elapsed = Date.now() - startTime;
+                            const currentTop = initialTop + (speed * elapsed);
+                            
+                            if (currentTop > 450 || elapsed > duration) {
+                                el.style.display = 'none';
+                            } else {
+                                el.style.top = currentTop + 'px';
+                                requestAnimationFrame(fall);
+                            }
+                        }
+                        requestAnimationFrame(fall);
+                    });
+
+                    document.querySelectorAll('.gift-item').forEach(el => {
                         el.onclick = () => {
                             const id = el.dataset.id;
-                            db.ref(`events/active/meteors/${id}`).transaction(t => t && !t.taken ? { ...t, taken: currentUser.username } : t).then(res => {
+                            db.ref(`events/active/gifts/${id}`).transaction(t => t && !t.taken ? { ...t, taken: currentUser.username } : t).then(res => {
                                 if (res.committed) {
-                                    const prize = res.snapshot.val().price;
-                                    if (currentUser.coins !== Infinity) { currentUser.coins += prize; db.ref('users/' + currentUser.username + '/coins').set(currentUser.coins); }
-                                    toast(`☄️ Ты поймал ${prize}🐾!`);
+                                    const gift = res.snapshot.val();
+                                    if (gift.type === 'coins') {
+                                        if (currentUser.coins !== Infinity) { currentUser.coins += gift.amount; db.ref('users/' + currentUser.username + '/coins').set(currentUser.coins); }
+                                    } else if (gift.type === 'stars') {
+                                        db.ref('users/' + currentUser.username + '/stars').transaction(s => (s || 0) + gift.amount);
+                                    } else if (gift.type === 'token') {
+                                        db.ref('users/' + currentUser.username + '/tokens').transaction(t => (t || 0) + gift.amount);
+                                    }
+                                    toast(`🎁 Ты поймал ${gift.name}!`);
+                                    el.style.transition = 'transform 0.2s';
+                                    el.style.transform = 'scale(0)';
+                                    setTimeout(() => el.remove(), 200);
                                 }
                             });
                         };
@@ -201,7 +336,7 @@ window.rEvents = function() {
             }
         }
 
-        // --- САПЁР (НОВЫЙ) ---
+        // --- САПЁР ---
         else if (ev.type === 'minesweeper') {
             if (ev.status === 'waiting') {
                 h += `<div class="card" style="background: linear-gradient(135deg, #2e7d32, #66bb6a); color: white; text-align: center; padding: 30px;">
@@ -254,10 +389,28 @@ window.rEvents = function() {
         }
         
         $('feedContainer').innerHTML = h;
+    }
+
+    db.ref('events/voting').on('value', vSnap => {
+        currentVoteState = vSnap.val();
+        renderEventsUI();
+    });
+
+    eventsListener = db.ref('events/active').on('value', snap => {
+        currentEventState = snap.val();
+        renderEventsUI();
     });
 
     eventTickInterval = setInterval(() => {
         if (activeTab !== 'events') { clearInterval(eventTickInterval); eventTickInterval = null; return; }
+        
+        // Обновляем таймер голосования прямо на экране
+        if (currentVoteState && currentVoteState.active) {
+            const timeLeft = Math.max(0, Math.ceil((currentVoteState.endTime - Date.now()) / 1000));
+            const timeEl = document.querySelector('.vote-timer');
+            if (timeEl) timeEl.textContent = `⏳ ${timeLeft} сек`;
+        }
+
         const ev = db._eventsCache;
         if (!ev || !ev.endTime) return;
         const now = Date.now();
@@ -270,7 +423,7 @@ window.rEvents = function() {
                 const currentEv = s.val();
                 if (currentEv && currentEv.status === 'waiting') {
                     if (currentEv.type === 'killer_chest') generateChestLoot();
-                    else if (currentEv.type === 'meteor_shower') spawnMeteors();
+                    else if (currentEv.type === 'santa_gifts') spawnSantaGifts();
                     else if (currentEv.type === 'minesweeper') spawnMinesweeper();
                     else db.ref('events/active').update({ status: 'active', endTime: Date.now() + 30000 }); 
                 } else if (currentEv && currentEv.status === 'active') {
@@ -282,26 +435,34 @@ window.rEvents = function() {
     }, 1000);
 };
 
-// Спавн метеоров
-window.spawnMeteors = function() {
-    let meteors = {};
-    const emojis = ['🪙', '💰', '💎', '🎁'];
-    for (let i = 0; i < 15; i++) {
-        meteors['m' + i] = { x: Math.floor(Math.random() * 80) + 10, y: 0, emoji: emojis[Math.floor(Math.random() * emojis.length)], price: Math.floor(Math.random() * 50) + 10, taken: null };
+window.spawnSantaGifts = function() {
+    let gifts = {};
+    const types = [
+        { emoji: '🎁', type: 'coins', name: '100 🐾', amount: 100 },
+        { emoji: '🎁', type: 'coins', name: '500 🐾', amount: 500 },
+        { emoji: '🎁', type: 'coins', name: '1000 🐾', amount: 1000 },
+        { emoji: '🎁', type: 'stars', name: '5 ⭐', amount: 5 },
+        { emoji: '🎁', type: 'stars', name: '15 ⭐', amount: 15 },
+        { emoji: '💎', type: 'token', name: '1 💎', amount: 1 }
+    ];
+
+    for (let i = 0; i < 20; i++) {
+        let rand = Math.random();
+        let typeObj;
+        if (rand < 0.6) typeObj = types[0];
+        else if (rand < 0.8) typeObj = types[1];
+        else if (rand < 0.9) typeObj = types[3];
+        else if (rand < 0.98) typeObj = types[4];
+        else typeObj = types[5];
+
+        gifts['g' + i] = { x: Math.floor(Math.random() * 80) + 10, y: Math.floor(Math.random() * 40) - 50, emoji: typeObj.emoji, type: typeObj.type, name: typeObj.name, amount: typeObj.amount, taken: null };
     }
-    db.ref('events/active').update({ status: 'active', endTime: Date.now() + 30000, meteors: meteors });
-    let topPos = 0;
-    const fallInterval = setInterval(() => {
-        topPos += 10;
-        document.querySelectorAll('.meteor-item').forEach(el => el.style.top = topPos + '%');
-        if (topPos > 100) clearInterval(fallInterval);
-    }, 200);
+    
+    db.ref('events/active').update({ status: 'active', endTime: Date.now() + 30000, gifts: gifts });
 };
 
-// Спавн сапёра
 window.spawnMinesweeper = function() {
     let grid = [];
-    // 6 бомб, 10 монет
     for (let i = 0; i < 16; i++) grid.push({ type: 'coin', opened: false, openedBy: null });
     for (let i = 0; i < 6; i++) {
         let idx = Math.floor(Math.random() * 16);
@@ -311,7 +472,6 @@ window.spawnMinesweeper = function() {
     db.ref('events/active').update({ status: 'active', endTime: Date.now() + 60000, grid: grid });
 };
 
-// Конец маяка
 window.endLighthouse = function(ev) {
     const sorted = Object.entries(ev.participants || {}).sort((a, b) => b[1] - a[1]);
     if (sorted.length > 0) {
@@ -326,7 +486,6 @@ window.endLighthouse = function(ev) {
     db.ref('events/active').update({ status: 'ended' });
 };
 
-// Сундук
 window.generateChestLoot = function() {
     db.ref('sessions').once('value').then(snap => {
         const onlineCount = Object.values(snap.val() || {}).filter(s => s.online).length;

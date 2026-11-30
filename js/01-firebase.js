@@ -317,7 +317,7 @@ window.getCurrentVipRole = (user) => {
 db.ref('config').once('value').then(snap => {
     if (!snap.exists()) {
         const u = {};
-        DEFAULT_USERS.forEach(x => u[x.username] = { password: x.password, role: x.role, coins: x.coins, tokens: x.username === 'Филипп' ? 'Infinity' : (x.tokens || 0), vipRole: null, vipExpiresAt: null, clanId: null, freeCase: 0, stars: 0 });
+        DEFAULT_USERS.forEach(x => u[x.username] = { password: x.password, role: x.role, coins: x.coins, tokens: x.username === 'Филипп' ? 'Infinity' : (x.tokens || 0), vipRole: null, vipExpiresAt: null, clanId: null, freeCase: 0, snowflakes: 0, stars: 0 });
         db.ref('users').set(u);
         db.ref('messages').set([]);
         db.ref('tournaments').set([]);
